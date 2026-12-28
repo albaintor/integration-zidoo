@@ -20,7 +20,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,13 +43,12 @@ jobs:
             exit 1
           fi
 
-      - name: Prepare
+      - name: Build on native ARM64
         run: |
-          sudo apt-get update && sudo apt-get install -y qemu binfmt-support qemu-user-static
-          docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+          test "$(uname -m)" = aarch64
           echo "Starting pyinstaller build"
           docker run --rm --name builder \
-            --platform=aarch64 \
+            --platform=linux/arm64/v8 \
             --user=$(id -u):$(id -g) \
             -v ${GITHUB_WORKSPACE}:/workspace \
             docker.io/unfoldedcircle/r2-pyinstaller:${PYTHON_VER} \
@@ -57,6 +56,9 @@ jobs:
             "cd /workspace && \
               python -m pip install -r requirements.txt && \
               pyinstaller --clean --onedir --name driver src/driver.py"
+
+      - name: Verify ARM64 executable
+        run: file dist/driver/driver | grep -i aarch64
 
       - name: Add version
         run: |
